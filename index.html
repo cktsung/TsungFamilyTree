@@ -1,0 +1,191 @@
+<!DOCTYPE html>
+<html lang="zh-TW">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>曾氏家族族譜 - Tsung Family Tree</title>
+  <!-- Google Fonts: Noto Sans TC for premium Chinese typography -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Noto+Sans+TC:wght@300;400;500;700&family=Outfit:wght@300;400;600;800&display=swap" rel="stylesheet">
+  <!-- Lucide Icons for modern, clean icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+  <link rel="stylesheet" href="style.css">
+</head>
+<body>
+  <!-- App Container -->
+  <div class="app-layout">
+    
+    <!-- Top Header -->
+    <header class="app-header">
+      <div class="header-left">
+        <div class="logo">
+          <i data-lucide="git-branch" class="logo-icon"></i>
+          <h1>欉氏家族族譜 <span class="subtitle">Tsung Family Tree</span></h1>
+        </div>
+        
+        <!-- Segmented View Toggle Control (List view active by default) -->
+        <div class="view-toggle">
+          <button id="toggle-chart-btn" class="toggle-btn" title="圖表視角">
+            <i data-lucide="network"></i>
+            <span>圖表視角</span>
+          </button>
+          <button id="toggle-list-btn" class="toggle-btn active" title="目錄列表">
+            <i data-lucide="list-tree"></i>
+            <span>目錄列表</span>
+          </button>
+        </div>
+      </div>
+      
+      <div class="header-right">
+        <!-- Branch Selector Dropdown -->
+        <div class="filter-container">
+          <select id="branch-select" class="header-select">
+            <option value="all">顯示房系：全部世系</option>
+            <option value="m8">顯示房系：永福公房（五世起）</option>
+            <option value="m9">顯示房系：永才公房（五世起）</option>
+            <option value="m10">顯示房系：國山公房（五世起）</option>
+            <option value="m11">顯示房系：春風公房（五世起）</option>
+            <option value="m401">顯示房系：阿喜公房（五世起）</option>
+            <option value="m402">顯示房系：萬和公房（五世起）</option>
+          </select>
+        </div>
+
+        <!-- Search Bar -->
+        <div class="search-container">
+          <div class="search-box">
+            <i data-lucide="search" class="search-icon"></i>
+            <input type="text" id="search-input" placeholder="搜尋姓名、世系..." autocomplete="off">
+            <button id="clear-search" class="hidden-btn"><i data-lucide="x"></i></button>
+          </div>
+          <div id="search-suggestions" class="search-suggestions hidden"></div>
+        </div>
+      </div>
+    </header>
+
+    <!-- Lineage Breadcrumbs Bar (VS Code style breadcrumbs path) -->
+    <div class="breadcrumb-bar" id="breadcrumb-bar">
+      <div class="breadcrumb-content" id="breadcrumb-content">
+        <span class="breadcrumb-item home">欉氏家族族譜</span>
+      </div>
+    </div>
+
+    <!-- Local Lineage Context Bar (Shows parent -> children context) -->
+    <div class="focus-lineage-bar hidden" id="focus-lineage-bar">
+      <div class="focus-lineage-content" id="focus-lineage-content">
+        <!-- Rendered dynamically -->
+      </div>
+    </div>
+
+    <!-- Main Workspace -->
+    <main class="app-main">
+      <!-- 1. SVG Canvas Viewport (Hidden by default) -->
+      <div id="canvas-viewport" class="canvas-viewport hidden">
+        <svg id="tree-svg" width="100%" height="100%">
+          <defs>
+            <!-- Drop shadow for nodes - softer, classic grey shadow -->
+            <filter id="node-shadow" x="-15%" y="-15%" width="130%" height="130%">
+              <feDropShadow dx="0" dy="4" stdDeviation="5" flood-color="rgba(0, 0, 0, 0.08)" />
+            </filter>
+            <!-- Highlight glow for selected/searched node - warm golden border glow -->
+            <filter id="node-glow" x="-25%" y="-25%" width="150%" height="150%">
+              <feGaussianBlur stdDeviation="6" result="blur" />
+              <feComponentTransfer in="blur" result="glow1">
+                <feFuncA type="linear" slope="0.6"/>
+              </feComponentTransfer>
+              <feMerge>
+                <feMergeNode in="glow1" />
+                <feMergeNode in="SourceGraphic" />
+              </feMerge>
+            </filter>
+            <!-- Elegant gradients for lines -->
+            <linearGradient id="link-grad" x1="0%" y1="0%" x2="0%" y2="100%">
+              <stop offset="0%" stop-color="var(--accent-sage)" stop-opacity="0.8"/>
+              <stop offset="100%" stop-color="var(--accent-gold)" stop-opacity="0.6"/>
+            </linearGradient>
+          </defs>
+          
+          <!-- Inner zoomable container -->
+          <g id="tree-content-group"></g>
+        </svg>
+      </div>
+
+      <!-- 2. Collapsible Vertical List Viewport (Active by default) -->
+      <div id="list-view-viewport" class="list-view-viewport">
+        <div class="list-view-card">
+          <div class="list-view-header">
+            <h3>欉氏世系目錄</h3>
+            <p class="list-view-desc">點擊房系可展開收合下屬子孫，點擊姓名可查閱生平。</p>
+          </div>
+          <div class="list-view-content" id="list-view-content-root">
+            <!-- Nested vertical tree rendered here dynamically -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Floating Kinship Calculator Toggle Button -->
+      <div class="floating-actions">
+        <button id="open-calc-btn" class="btn-floating" title="親屬關係計算機">
+          <i data-lucide="calculator"></i>
+          <span>親屬計算</span>
+        </button>
+      </div>
+
+      <!-- Kinship Calculator Popup Modal -->
+      <div class="modal-overlay hidden" id="calculator-modal">
+        <section class="modal-card calculator-panel">
+          <div class="panel-header">
+            <div class="panel-title">
+              <i data-lucide="calculator" class="panel-icon"></i>
+              <h2>親屬關係計算機</h2>
+            </div>
+            <button class="close-panel-btn" id="close-calc-btn"><i data-lucide="x"></i></button>
+          </div>
+          <div class="panel-content">
+            <div class="form-group">
+              <label for="member-a-select">成員 A（起點）</label>
+              <select id="member-a-select" class="form-select">
+                <option value="" disabled selected>選擇起點成員...</option>
+              </select>
+            </div>
+            <div class="calc-divider">
+              <span class="divider-text">如何稱呼</span>
+            </div>
+            <div class="form-group">
+              <label for="member-b-select">成員 B（目標）</label>
+              <select id="member-b-select" class="form-select">
+                <option value="" disabled selected>選擇目標成員...</option>
+              </select>
+            </div>
+            <button id="calculate-btn" class="btn btn-primary">計算關係</button>
+            
+            <!-- Result Container -->
+            <div id="calc-result" class="calc-result hidden">
+              <div class="result-title">計算結果</div>
+              <div class="result-value" id="calc-result-value">-</div>
+              <div class="result-path" id="calc-result-path"></div>
+            </div>
+          </div>
+        </section>
+      </div>
+
+
+
+      <!-- Bottom Right Controls: Zoom and Navigation Controls (Hidden by default) -->
+      <div class="canvas-controls hidden">
+        <button id="zoom-in-btn" title="放大"><i data-lucide="zoom-in"></i></button>
+        <button id="zoom-out-btn" title="縮小"><i data-lucide="zoom-out"></i></button>
+        <button id="zoom-fit-btn" title="適應螢幕"><i data-lucide="maximize"></i></button>
+        <button id="zoom-reset-btn" title="重設視角"><i data-lucide="refresh-cw"></i></button>
+      </div>
+    </main>
+  </div>
+
+  <script src="family_data.js"></script>
+  <script src="app.js"></script>
+  <script>
+    // Initialize Lucide Icons
+    lucide.createIcons();
+  </script>
+</body>
+</html>
